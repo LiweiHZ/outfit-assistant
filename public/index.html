@@ -32,6 +32,9 @@
       </div>
 
       <nav class="header-actions" aria-label="Acciones principales">
+        <button type="button" id="btn-scroll-recommender" class="btn btn-primary btn-sm">
+          <span>Recomendar outfits</span>
+        </button>
         <button type="button" id="btn-open-settings" class="btn btn-ghost">
           <span class="status-dot" id="api-status-dot" aria-hidden="true"></span>
           <span id="api-status-label">API Gemini</span>
@@ -51,7 +54,7 @@
 
   <main class="page-main">
     <!-- Upload Atelier Section -->
-    <section class="upload-section" aria-labelledby="upload-heading">
+    <section class="upload-section" id="upload-section" aria-labelledby="upload-heading">
       <div class="upload-card" id="drop-zone">
         <div class="upload-copy">
           <h2 id="upload-heading" class="section-heading">Añade tus prendas</h2>
@@ -127,6 +130,103 @@
       </div>
     </section>
 
+    <!-- Outfit Recommender Section (text-only Gemini API) -->
+    <section class="recommender-section" id="recommender-section" aria-labelledby="recommender-heading">
+      <div class="recommender-card">
+        <div class="recommender-head">
+          <div>
+            <span class="modal-eyebrow">Estilista IA · Solo texto</span>
+            <h2 id="recommender-heading" class="section-heading">Recomendador de outfits</h2>
+            <p class="recommender-lead">
+              Propone looks combinando únicamente el catálogo estructurado de tu armario (colores HEX, tejidos, corte y formalidad), sin procesar imágenes en el servidor.
+            </p>
+          </div>
+          <span class="mono-meta recommender-model-badge" id="recommender-model-hint"></span>
+        </div>
+
+        <form id="recommender-form" class="recommender-form">
+          <div class="recommender-form-grid">
+            <label for="rec-occasion">
+              <span class="field-label">Ocasión</span>
+              <input type="text" id="rec-occasion" class="text-input" list="rec-occasion-list" placeholder="Ej. Oficina smart-casual, cena informal…">
+              <datalist id="rec-occasion-list">
+                <option value="Oficina smart-casual"></option>
+                <option value="Cena informal"></option>
+                <option value="Fin de semana"></option>
+                <option value="Reunión profesional"></option>
+                <option value="Viaje de 3 días"></option>
+              </datalist>
+            </label>
+
+            <label for="rec-season">
+              <span class="field-label">Clima / estación</span>
+              <select id="rec-season" class="select-input">
+                <option value="">Cualquiera (libre)</option>
+                <option value="Primavera / entretiempo">Primavera / entretiempo</option>
+                <option value="Verano / calor">Verano / calor</option>
+                <option value="Otoño / fresco">Otoño / fresco</option>
+                <option value="Invierno / frío">Invierno / frío</option>
+                <option value="Día lluvioso">Día lluvioso</option>
+              </select>
+            </label>
+
+            <label for="rec-style">
+              <span class="field-label">Estilo</span>
+              <input type="text" id="rec-style" class="text-input" placeholder="Minimalista, clásico, relajado…">
+            </label>
+
+            <label for="rec-count">
+              <span class="field-label">Número de outfits</span>
+              <select id="rec-count" class="select-input">
+                <option value="1">1 outfit</option>
+                <option value="2">2 outfits</option>
+                <option value="3" selected>3 outfits</option>
+                <option value="4">4 outfits</option>
+                <option value="5">5 outfits</option>
+              </select>
+            </label>
+
+            <label for="rec-focus-id">
+              <span class="field-label">Prenda protagonista</span>
+              <select id="rec-focus-id" class="select-input">
+                <option value="">Cualquiera (libre)</option>
+              </select>
+            </label>
+
+            <label for="rec-notes">
+              <span class="field-label">Notas opcionales</span>
+              <input type="text" id="rec-notes" class="text-input" placeholder="Evitar capas gruesas, priorizar neutros…">
+            </label>
+          </div>
+
+          <div class="recommender-actions">
+            <label class="rec-checkbox-label" id="rec-only-selected-wrap" hidden>
+              <input type="checkbox" id="rec-only-selected">
+              <span id="rec-only-selected-text">Usar solo las prendas seleccionadas</span>
+            </label>
+
+            <div class="recommender-submit-wrap">
+              <div class="recommender-loading" id="recommender-loading" hidden>
+                <progress aria-label="Generando propuestas de outfits" class="loading-spinner"></progress>
+                <span>Diseñando combinaciones…</span>
+              </div>
+              <button type="submit" id="btn-recommend-submit" class="btn btn-primary">Generar recomendaciones</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="recommender-error" id="recommender-error" role="alert" hidden></div>
+
+        <div class="recommender-results" id="recommender-results" aria-live="polite" hidden>
+          <div class="recommender-summary-bar">
+            <p id="recommender-summary" class="recommender-summary-text"></p>
+            <span class="mini-pill mono-meta" id="recommender-model-pill"></span>
+          </div>
+          <div class="outfit-results-grid" id="outfit-results-grid"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- Wardrobe Gallery Section -->
     <section class="wardrobe-section" aria-labelledby="wardrobe-heading">
       <div class="wardrobe-topbar">
@@ -194,7 +294,7 @@
   </main>
 
   <footer class="site-footer">
-    <p>Tus prendas y fotografías se guardan localmente en <code>data/wardrobe.json</code>. Las claves introducidas en el navegador solo permanecen en tu sesión local.</p>
+    <p id="footer-note">Tus prendas y fotografías se guardan localmente en <code>data/wardrobe.json</code>. Las claves introducidas en el navegador solo permanecen en tu sesión local.</p>
   </footer>
 
   <!-- Toast notification container -->
@@ -242,7 +342,7 @@
           <a id="btn-download-ironed" class="btn btn-ghost btn-sm" download>Descargar foto</a>
         </div>
 
-        <div class="regen-panel">
+        <div class="regen-panel" id="regen-panel">
           <div class="regen-row">
             <label for="regen-presentation" class="field-label">Re-planchar con Gemini IA</label>
             <select id="regen-presentation" class="select-input select-sm">

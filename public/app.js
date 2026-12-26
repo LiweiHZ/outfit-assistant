@@ -14,7 +14,12 @@ const STORAGE_KEY_MODEL = 'atelier_armario_image_model';
 
 const state = {
   config: {
+    appMode: 'local',
+    isProduction: false,
     hasServerKey: false,
+    allowBrowserApiKey: true,
+    allowAiImageProcessing: true,
+    recommendModel: 'gemini-3.8-flash',
     defaultImageModel: 'gemini-nano-banana-2.1',
     defaultTextModel: 'gemini-helium',
     availableImageModels: [],
@@ -41,8 +46,10 @@ function cacheElements() {
     'api-status-dot',
     'api-status-label',
     'btn-open-settings',
+    'btn-scroll-recommender',
     'btn-open-export',
     'export-btn-count',
+    'upload-section',
     'drop-zone',
     'file-input',
     'btn-trigger-upload',
@@ -55,6 +62,25 @@ function cacheElements() {
     'queue-title',
     'queue-summary',
     'queue-list',
+    'recommender-section',
+    'recommender-model-hint',
+    'recommender-form',
+    'rec-occasion',
+    'rec-season',
+    'rec-style',
+    'rec-count',
+    'rec-focus-id',
+    'rec-notes',
+    'rec-only-selected-wrap',
+    'rec-only-selected',
+    'rec-only-selected-text',
+    'recommender-loading',
+    'btn-recommend-submit',
+    'recommender-error',
+    'recommender-results',
+    'recommender-summary',
+    'recommender-model-pill',
+    'outfit-results-grid',
     'visible-count-label',
     'selection-toolbar',
     'selection-count-label',
@@ -68,6 +94,7 @@ function cacheElements() {
     'empty-state',
     'btn-reset-filters',
     'btn-empty-restore-demo',
+    'footer-note',
     'detail-dialog',
     'detail-category-badge',
     'detail-title',
@@ -76,6 +103,7 @@ function cacheElements() {
     'detail-img-orig',
     'compare-range',
     'btn-download-ironed',
+    'regen-panel',
     'regen-presentation',
     'btn-regenerate',
     'regen-status',
@@ -132,6 +160,7 @@ function cacheElements() {
 }
 
 function getLocalApiKey() {
+  if (state.config.isProduction || !state.config.allowBrowserApiKey) return '';
   if (state.localApiKey) return state.localApiKey;
   try {
     return (localStorage.getItem(STORAGE_KEY_API) || '').trim();
@@ -169,6 +198,13 @@ function updateApiStatusUI() {
 
   els['api-status-dot'].classList.toggle('is-ready', ready);
   els['api-status-label'].textContent = ready ? 'Gemini IA listo' : 'API Gemini';
+
+  if (els['recommender-model-hint']) {
+    const modelName = state.config.recommendModel || 'gemini-3.8-flash';
+    els['recommender-model-hint'].textContent = `Modelo texto: ${modelName}`;
+  }
+
+  if (state.config.isProduction) return;
 
   if (hasServer) {
     els['settings-server-status'].className = 'server-status-box is-ready';
@@ -262,12 +298,55 @@ function renderCategoryChips() {
   }
 }
 
+function applyAppModeUI() {
+  const isProd = Boolean(state.config.isProduction);
+  if (els['btn-open-settings']) els['btn-open-settings'].hidden = isProd;
+  if (els['upload-section']) els['upload-section'].hidden = isProd;
+  if (els['regen-panel']) els['regen-panel'].hidden = isProd;
+  if (isProd && els['key-missing-banner']) els['key-missing-banner'].hidden = true;
+  if (isProd && els['footer-note']) {
+    els['footer-note'].textContent =
+      'Catálogo sincronizado en modo producción. El procesado de imágenes con IA está desactivado; las recomendaciones de outfits usan la clave secreta del servidor.';
+  }
+}
+
+function renderRecommenderFocusOptions() {
+  const select = els['rec-focus-id'];
+  if (!select) return;
+  const prev = select.value;
+  select.replaceChildren();
+  const emptyOpt = document.createElement('option');
+  emptyOpt.value = '';
+  emptyOpt.textContent = 'Cualquiera (libre)';
+  select.append(emptyOpt);
+
+  for (const g of state.garments) {
+    const opt = document.createElement('option');
+    opt.value = g.id;
+    opt.textContent = `${g.nombre} (${g.colores?.principal || '—'})`;
+    select.append(opt);
+  }
+  if (prev && state.garments.some((g) => g.id === prev)) {
+    select.value = prev;
+  }
+}
+
 function renderSelectionToolbar() {
   const count = state.selectedIds.size;
   els['selection-toolbar'].hidden = count === 0;
   els['selection-count-label'].textContent =
     count === 1 ? '1 seleccionada' : `${count} seleccionadas`;
   els['export-btn-count'].textContent = String(count > 0 ? count : state.garments.length);
+
+  if (els['rec-only-selected-wrap']) {
+    els['rec-only-selected-wrap'].hidden = count === 0;
+    if (count === 0) {
+      els['rec-only-selected'].checked = false;
+    } else if (els['rec-only-selected-text']) {
+      els['rec-only-selected-text'].textContent =
+        count === 1 ? 'Usar solo 1 prenda seleccionada' : `Usar solo las ${count} seleccionadas`;
+    }
+  }
 }
 
 function createGarmentCard(garment) {
@@ -316,7 +395,9 @@ function createGarmentCard(garment) {
       ? 'Ejemplo'
       : garment.sourceMode === 'gemini'
         ? 'Gemini IA'
-        : 'Simulación';
+        : garment.sourceMode === 'local-skill'
+          ? 'Skill local'
+          : 'Simulación';
 
   const toggleBtn = document.createElement('button');
   toggleBtn.type = 'button';
@@ -416,7 +497,104 @@ function renderGallery() {
 function renderAll() {
   renderCategoryChips();
   renderSelectionToolbar();
+  renderRecommenderFocusOptions();
   renderGallery();
+}
+
+function renderOutfitRecommendations(data) {
+  els['recommender-summary'].textContent = data.resumen_general || '';
+  els['recommender-model-pill'].textContent = data.modelUsed || state.config.recommendModel || '';
+  els['outfit-results-grid'].replaceChildren();
+
+  (data.outfits || []).forEach((outfit, idx) => {
+    const card = document.createElement('article');
+    card.className = 'outfit-card';
+
+    const header = document.createElement('div');
+    header.className = 'outfit-header';
+
+    const titleWrap = document.createElement('div');
+    const eyebrow = document.createElement('span');
+    eyebrow.className = 'outfit-eyebrow';
+    eyebrow.textContent = `Look ${idx + 1}`;
+    const title = document.createElement('h3');
+    title.className = 'outfit-title';
+    title.textContent = outfit.titulo || `Combinación ${idx + 1}`;
+    titleWrap.append(eyebrow, title);
+
+    const palette = document.createElement('div');
+    palette.className = 'outfit-palette';
+    palette.setAttribute('aria-label', 'Paleta de colores del look');
+    for (const hex of outfit.paleta_hex || []) {
+      const dot = document.createElement('span');
+      dot.className = 'outfit-palette-dot';
+      dot.style.setProperty('--swatch', hex);
+      dot.title = hex;
+      palette.append(dot);
+    }
+    header.append(titleWrap, palette);
+
+    const strip = document.createElement('div');
+    strip.className = 'outfit-garments-strip';
+    for (const g of outfit.prendas || []) {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'outfit-garment-tile';
+      tile.addEventListener('click', () => openDetailModal(g.id));
+
+      const img = document.createElement('img');
+      img.className = 'outfit-garment-thumb';
+      img.src = g.ironedUrl || g.originalUrl;
+      img.alt = g.nombre;
+      img.width = 900;
+      img.height = 1200;
+      img.loading = 'lazy';
+
+      const meta = document.createElement('div');
+      meta.className = 'outfit-garment-meta';
+      const name = document.createElement('span');
+      name.className = 'outfit-garment-name';
+      name.textContent = g.nombre;
+      const cat = document.createElement('span');
+      cat.className = 'outfit-garment-cat';
+      cat.textContent = CATEGORY_SHORT_LABELS[g.categoria] || g.categoria;
+      meta.append(name, cat);
+
+      tile.append(img, meta);
+      strip.append(tile);
+    }
+
+    const exp = document.createElement('div');
+    exp.className = 'outfit-explanations';
+
+    if (outfit.explicacion_cromatica) {
+      const p = document.createElement('p');
+      const strong = document.createElement('strong');
+      strong.textContent = 'Color: ';
+      p.append(strong, document.createTextNode(outfit.explicacion_cromatica));
+      exp.append(p);
+    }
+    if (outfit.explicacion_estilistica) {
+      const p = document.createElement('p');
+      const strong = document.createElement('strong');
+      strong.textContent = 'Estilo: ';
+      p.append(strong, document.createTextNode(outfit.explicacion_estilistica));
+      exp.append(p);
+    }
+    if (outfit.consejo_estilismo) {
+      const p = document.createElement('p');
+      p.className = 'outfit-tip';
+      const strong = document.createElement('strong');
+      strong.textContent = 'Consejo: ';
+      p.append(strong, document.createTextNode(outfit.consejo_estilismo));
+      exp.append(p);
+    }
+
+    card.append(header, strip, exp);
+    els['outfit-results-grid'].append(card);
+  });
+
+  els['recommender-results'].hidden = false;
 }
 
 /* ---------- Detail Modal ---------- */
@@ -481,9 +659,11 @@ function populateDetailModal(garment) {
   els['detail-source-mode'].textContent =
     garment.sourceMode === 'gemini'
       ? `Gemini IA (${garment.imageModel || 'estudio'})`
-      : garment.sourceMode === 'demo'
-        ? 'Ejemplo de estudio'
-        : 'Simulación local';
+      : garment.sourceMode === 'local-skill'
+        ? `Skill local (${garment.imageModel || 'Antigravity'})`
+        : garment.sourceMode === 'demo'
+          ? 'Ejemplo de estudio'
+          : 'Simulación local';
 
   const d = garment.diseno || {};
   els['detail-pattern'].textContent = d.estampado || '—';
@@ -726,11 +906,58 @@ let pendingFiles = [];
 /* ---------- Wire Events ---------- */
 function bindEvents() {
   els['btn-open-settings'].addEventListener('click', openSettingsModal);
+  els['btn-scroll-recommender'].addEventListener('click', () => {
+    els['recommender-section'].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    els['rec-occasion'].focus({ preventScroll: true });
+  });
   els['btn-open-export'].addEventListener('click', () => openExportModal());
   els['btn-export-selected'].addEventListener('click', () => openExportModal('selected'));
   els['btn-clear-selection'].addEventListener('click', () => {
     state.selectedIds.clear();
     renderAll();
+  });
+
+  // Recommender form (text-only Gemini API)
+  els['recommender-form'].addEventListener('submit', async (e) => {
+    e.preventDefault();
+    els['recommender-error'].hidden = true;
+    els['recommender-error'].textContent = '';
+
+    const onlySelected = Boolean(els['rec-only-selected']?.checked && state.selectedIds.size > 0);
+    const payload = {
+      ocasion: els['rec-occasion'].value.trim(),
+      clima: els['rec-season'].value,
+      estilo: els['rec-style'].value.trim(),
+      cantidad: Number.parseInt(els['rec-count'].value, 10) || 3,
+      prendaProtagonistaId: els['rec-focus-id'].value,
+      notas: els['rec-notes'].value.trim(),
+    };
+    if (onlySelected) {
+      payload.garmentIds = Array.from(state.selectedIds);
+    }
+
+    els['btn-recommend-submit'].disabled = true;
+    els['recommender-loading'].hidden = false;
+
+    try {
+      const res = await fetch('/api/outfits/recommend', {
+        method: 'POST',
+        headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || 'No se pudieron generar recomendaciones de outfits.');
+      }
+      renderOutfitRecommendations(data);
+      showToast(`${(data.outfits || []).length} outfits recomendados.`, 'success');
+    } catch (err) {
+      els['recommender-error'].textContent = err.message;
+      els['recommender-error'].hidden = false;
+    } finally {
+      els['btn-recommend-submit'].disabled = false;
+      els['recommender-loading'].hidden = true;
+    }
   });
 
   // Upload trigger & drag/drop
@@ -1094,11 +1321,15 @@ async function init() {
     if (listRes.ok) {
       const data = await listRes.json();
       state.garments = data.garments || [];
+    } else {
+      const errData = await listRes.json().catch(() => ({}));
+      showToast(errData.message || 'Error al cargar el armario.', 'error', 9000);
     }
   } catch {
     showToast('Error al cargar el armario local.', 'error');
   }
 
+  applyAppModeUI();
   updateApiStatusUI();
   if (!hasAnyApiKey()) {
     els['process-mode-select'].value = 'simulate';
