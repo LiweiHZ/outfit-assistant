@@ -77,6 +77,18 @@ app.use(
 );
 app.use(express.static(path.join(ROOT_DIR, 'public')));
 
+const INDEX_HTML_URL = new URL('./public/index.html', import.meta.url);
+
+app.get('/', async (_req, res) => {
+  try {
+    const html = await fs.readFile(INDEX_HTML_URL, 'utf8');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(html);
+  } catch {
+    return res.redirect(302, '/index.html');
+  }
+});
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024, files: 12 },
