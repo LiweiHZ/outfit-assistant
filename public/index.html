@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atelier · Mi Armario Digital</title>
+  <meta name="description" content="Sube fotos de tu ropa, genera imágenes planchadas y ordenadas de estudio con Gemini y obtén resúmenes de color y diseño listos para otra IA de outfits.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239E4A32' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6a2 2 0 1 0-2-2'/%3E%3Cpath d='M12 6v2l9 6.5a1.5 1.5 0 0 1-.88 2.7H3.88a1.5 1.5 0 0 1-.88-2.7L12 8Z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Pre-populated live region fallback for screen readers -->
+  <p class="visually-hidden" id="sr-announcer-context">Avisos de la aplicación</p>
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 6a2 2 0 1 0-2-2" />
+            <path d="M12 6v2l9 6.5a1.5 1.5 0 0 1-.88 2.7H3.88a1.5 1.5 0 0 1-.88-2.7L12 8Z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Atelier <em>Mi Armario</em></h1>
+          <p class="brand-subtitle">Catálogo visual planchado y fichas de color para IAs de outfits</p>
+        </div>
+      </div>
+
+      <nav class="header-actions" aria-label="Acciones principales">
+        <button type="button" id="btn-open-settings" class="btn btn-ghost">
+          <span class="status-dot" id="api-status-dot" aria-hidden="true"></span>
+          <span id="api-status-label">API Gemini</span>
+        </button>
+        <button type="button" id="btn-open-export" class="btn btn-secondary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>Exportar para IA</span>
+          <span class="btn-count" id="export-btn-count">4</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-main">
+    <!-- Upload Atelier Section -->
+    <section class="upload-section" aria-labelledby="upload-heading">
+      <div class="upload-card" id="drop-zone">
+        <div class="upload-copy">
+          <h2 id="upload-heading" class="section-heading">Añade tus prendas</h2>
+          <p class="upload-lead">
+            Arrastra una o varias fotos desde tu móvil o selecciona archivos.
+            Generamos una nueva imagen <strong>planchada y ordenada</strong> sobre fondo neutro
+            y una ficha de color, tejido y corte lista para combinar.
+          </p>
+
+          <div class="upload-options">
+            <fieldset class="option-group">
+              <legend>Presentación de estudio</legend>
+              <div class="segmented-control" role="radiogroup" aria-label="Estilo de presentación">
+                <label class="segment-option">
+                  <input type="radio" name="presentation" value="flatlay" checked>
+                  <span>En plano</span>
+                </label>
+                <label class="segment-option">
+                  <input type="radio" name="presentation" value="folded">
+                  <span>Doblada</span>
+                </label>
+                <label class="segment-option">
+                  <input type="radio" name="presentation" value="mannequin">
+                  <span>Maniquí invisible</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <label class="mode-toggle" for="process-mode-select">
+              <span class="field-label">Modo de procesado</span>
+              <select id="process-mode-select" class="select-input">
+                <option value="ai">Gemini IA (planchado real + análisis)</option>
+                <option value="simulate">Simulación local (sin API Key)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="upload-trigger-col">
+          <input type="file" id="file-input" class="visually-hidden" accept="image/*" multiple>
+          <button type="button" id="btn-trigger-upload" class="upload-drop-button">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span class="drop-title">Subir fotos de prendas</span>
+            <span class="drop-hint">Arrastra aquí o pulsa para elegir (JPG, PNG, WebP · máx. 15 MB)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline notice shown if AI upload needs API key -->
+      <div class="inline-banner" id="key-missing-banner" hidden>
+        <div class="inline-banner-text">
+          <strong>Aún no has configurado tu clave de Gemini API.</strong>
+          <span>Puedes añadirla ahora para planchar la ropa con IA real o procesar tus fotos al instante en modo simulación local (con paleta de color real extraída en el equipo).</span>
+        </div>
+        <div class="inline-banner-actions">
+          <button type="button" id="btn-banner-settings" class="btn btn-primary btn-sm">Configurar API Key</button>
+          <button type="button" id="btn-banner-simulate" class="btn btn-secondary btn-sm">Usar simulación local</button>
+          <button type="button" id="btn-banner-dismiss" class="btn btn-ghost btn-sm" aria-label="Cerrar aviso">Cerrar</button>
+        </div>
+      </div>
+
+      <!-- Active upload queue -->
+      <div class="upload-queue" id="upload-queue" hidden aria-live="polite">
+        <div class="queue-header">
+          <strong id="queue-title">Procesando prendas…</strong>
+          <span id="queue-summary" class="mono-meta"></span>
+        </div>
+        <ul class="queue-list" id="queue-list"></ul>
+      </div>
+    </section>
+
+    <!-- Wardrobe Gallery Section -->
+    <section class="wardrobe-section" aria-labelledby="wardrobe-heading">
+      <div class="wardrobe-topbar">
+        <div class="wardrobe-title-wrap">
+          <h2 id="wardrobe-heading" class="section-heading">Tu armario</h2>
+          <span class="count-meta" id="visible-count-label">4 prendas</span>
+        </div>
+
+        <div class="selection-toolbar" id="selection-toolbar" hidden>
+          <span id="selection-count-label" class="selection-count">0 seleccionadas</span>
+          <button type="button" id="btn-export-selected" class="btn btn-primary btn-sm">Exportar selección</button>
+          <button type="button" id="btn-clear-selection" class="btn btn-ghost btn-sm">Limpiar</button>
+        </div>
+      </div>
+
+      <search class="filter-bar" aria-label="Filtrar y buscar prendas">
+        <div class="filter-chips" id="category-chips" role="group" aria-label="Categorías"></div>
+
+        <div class="filter-controls">
+          <label class="search-field" for="search-input">
+            <span class="visually-hidden">Buscar por nombre, color, tejido o detalle</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input type="search" id="search-input" placeholder="Buscar color, tejido, estilo…">
+          </label>
+
+          <label class="compact-select" for="filter-season">
+            <span class="visually-hidden">Filtrar por temporada</span>
+            <select id="filter-season" class="select-input">
+              <option value="all">Todas las estaciones</option>
+              <option value="primavera">Primavera</option>
+              <option value="verano">Verano</option>
+              <option value="otoño">Otoño</option>
+              <option value="invierno">Invierno</option>
+            </select>
+          </label>
+
+          <label class="compact-select" for="filter-formality">
+            <span class="visually-hidden">Filtrar por formalidad</span>
+            <select id="filter-formality" class="select-input">
+              <option value="all">Cualquier formalidad</option>
+              <option value="informal">Informal</option>
+              <option value="casual_elegante">Casual elegante</option>
+              <option value="smart_casual">Smart casual</option>
+              <option value="formal">Formal</option>
+              <option value="deportivo">Deportivo</option>
+            </select>
+          </label>
+        </div>
+      </search>
+
+      <div class="garment-grid" id="garment-grid"></div>
+
+      <div class="empty-state" id="empty-state" hidden>
+        <p class="empty-title">No hay prendas que coincidan con los filtros.</p>
+        <p class="empty-copy">Prueba a limpiar la búsqueda o sube una nueva fotografía de tu armario.</p>
+        <div class="empty-actions">
+          <button type="button" id="btn-reset-filters" class="btn btn-secondary btn-sm">Mostrar todas</button>
+          <button type="button" id="btn-empty-restore-demo" class="btn btn-ghost btn-sm">Restaurar ejemplos</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Tus prendas y fotografías se guardan localmente en <code>data/wardrobe.json</code>. Las claves introducidas en el navegador solo permanecen en tu sesión local.</p>
+  </footer>
+
+  <!-- Toast notification container -->
+  <div id="toast-region" role="region" aria-label="Notificaciones" class="toast-region"></div>
+
+  <!-- MODAL 1: Garment Detail & Before/After Inspector -->
+  <dialog id="detail-dialog" class="modal-dialog modal-wide" closedby="any" aria-labelledby="detail-title">
+    <div class="modal-header">
+      <div class="modal-heading-group">
+        <span class="modal-eyebrow" id="detail-category-badge">Categoría</span>
+        <h1 id="detail-title" class="modal-title">Prenda</h1>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="icon-close-btn" aria-label="Cerrar ficha">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </form>
+    </div>
+
+    <div class="detail-body">
+      <!-- Left: Studio photo & Before/After comparison -->
+      <div class="detail-media-col">
+        <div class="compare-stage" id="compare-stage" style="--split: 50%;">
+          <img id="detail-img-ironed" class="compare-img compare-after" alt="Imagen planchada y ordenada de estudio" width="900" height="1200">
+          <div class="compare-before-wrap" id="compare-before-wrap">
+            <img id="detail-img-orig" class="compare-img compare-before" alt="Fotografía original subida" width="900" height="1200">
+          </div>
+          <div class="compare-divider" id="compare-divider" aria-hidden="true">
+            <span class="compare-handle">⇄</span>
+          </div>
+          <span class="compare-tag compare-tag-left" id="compare-tag-before">Original</span>
+          <span class="compare-tag compare-tag-right" id="compare-tag-after">Planchada</span>
+          <input type="range" id="compare-range" class="compare-range" min="0" max="100" value="50" aria-label="Comparar foto original y foto planchada">
+        </div>
+
+        <div class="media-view-bar">
+          <div class="segmented-control segmented-compact" role="group" aria-label="Modo de vista">
+            <button type="button" class="view-mode-btn is-active" data-view="compare">Comparar</button>
+            <button type="button" class="view-mode-btn" data-view="ironed">Planchada</button>
+            <button type="button" class="view-mode-btn" data-view="original">Original</button>
+          </div>
+          <a id="btn-download-ironed" class="btn btn-ghost btn-sm" download>Descargar foto</a>
+        </div>
+
+        <div class="regen-panel">
+          <div class="regen-row">
+            <label for="regen-presentation" class="field-label">Re-planchar con Gemini IA</label>
+            <select id="regen-presentation" class="select-input select-sm">
+              <option value="flatlay">En plano (flat-lay)</option>
+              <option value="folded">Doblada boutique</option>
+              <option value="mannequin">Maniquí invisible</option>
+            </select>
+          </div>
+          <button type="button" id="btn-regenerate" class="btn btn-secondary btn-sm btn-full">
+            Volver a planchar y analizar con IA
+          </button>
+          <p class="field-note" id="regen-status" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <!-- Right: Structured Color, Design & AI Summary -->
+      <div class="detail-info-col">
+        <section class="ai-summary-box" aria-labelledby="ai-summary-heading">
+          <div class="summary-box-header">
+            <h2 id="ai-summary-heading" class="summary-box-title">Resumen listo para otra IA de outfits</h2>
+            <span class="copy">
+              <button type="button" class="copy-button btn-copy-pill" command="--copy" commandfor="detail-ai-summary" aria-label="Copiar resumen para IA de outfits">
+                <svg class="icon-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                <svg class="icon-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>Copiar</span>
+              </button>
+              <span class="tip" role="status"></span>
+            </span>
+          </div>
+          <p id="detail-ai-summary" class="ai-summary-text"></p>
+          <p id="detail-pairing-tip" class="ai-pairing-tip"></p>
+        </section>
+
+        <section class="detail-section" aria-labelledby="palette-heading">
+          <h2 id="palette-heading" class="detail-subtitle">Paleta cromática</h2>
+          <div class="swatch-list" id="detail-swatches"></div>
+          <dl class="mini-meta-row">
+            <div><dt>Temperatura</dt><dd id="detail-temp">—</dd></div>
+            <div><dt>Saturación</dt><dd id="detail-sat">—</dd></div>
+            <div><dt>Origen</dt><dd id="detail-source-mode">—</dd></div>
+          </dl>
+        </section>
+
+        <section class="detail-section" aria-labelledby="design-heading">
+          <h2 id="design-heading" class="detail-subtitle">Diseño y confección</h2>
+          <dl class="spec-grid">
+            <div><dt>Estampado</dt><dd id="detail-pattern">—</dd></div>
+            <div><dt>Corte</dt><dd id="detail-cut">—</dd></div>
+            <div><dt>Tejido aparente</dt><dd id="detail-fabric">—</dd></div>
+            <div><dt>Formalidad</dt><dd id="detail-formality">—</dd></div>
+          </dl>
+          <ul class="tag-list" id="detail-design-details"></ul>
+        </section>
+
+        <details class="edit-disclosure" id="edit-disclosure">
+          <summary>Editar ficha manualmente</summary>
+          <form id="edit-garment-form" class="edit-form">
+            <div class="form-row-2">
+              <label>
+                <span>Nombre</span>
+                <input type="text" id="edit-nombre" class="text-input" required>
+              </label>
+              <label>
+                <span>Categoría</span>
+                <select id="edit-categoria" class="select-input">
+                  <option value="parte_superior">Parte superior</option>
+                  <option value="parte_inferior">Parte inferior</option>
+                  <option value="vestido_enterizo">Vestido / Enterizo</option>
+                  <option value="abrigo_chaqueta">Abrigo / Chaqueta</option>
+                  <option value="calzado">Calzado</option>
+                  <option value="accesorio">Accesorio</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label>
+                <span>Color principal</span>
+                <input type="text" id="edit-color-nombre" class="text-input">
+              </label>
+              <label>
+                <span>Color HEX</span>
+                <div class="hex-input-wrap">
+                  <input type="color" id="edit-color-picker" class="color-picker" aria-label="Selector visual de color">
+                  <input type="text" id="edit-color-hex" class="text-input mono-input" pattern="^#[0-9a-fA-F]{6}$">
+                </div>
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label>
+                <span>Corte</span>
+                <input type="text" id="edit-corte" class="text-input">
+              </label>
+              <label>
+                <span>Tejido aparente</span>
+                <input type="text" id="edit-tejido" class="text-input">
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label>
+                <span>Estampado</span>
+                <input type="text" id="edit-estampado" class="text-input">
+              </label>
+              <label>
+                <span>Formalidad</span>
+                <select id="edit-formalidad" class="select-input">
+                  <option value="informal">Informal</option>
+                  <option value="casual_elegante">Casual elegante</option>
+                  <option value="smart_casual">Smart casual</option>
+                  <option value="formal">Formal</option>
+                  <option value="deportivo">Deportivo</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              <span>Resumen para IA</span>
+              <textarea id="edit-resumen" class="textarea-input" rows="3"></textarea>
+            </label>
+            <label>
+              <span>Sugerencia de combinación</span>
+              <input type="text" id="edit-sugerencia" class="text-input">
+            </label>
+            <div class="edit-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Guardar cambios</button>
+              <span id="edit-status" class="field-note" aria-live="polite"></span>
+            </div>
+          </form>
+        </details>
+
+        <div class="detail-danger-row">
+          <button type="button" id="btn-request-delete" class="btn btn-danger-ghost btn-sm">Eliminar prenda del armario</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 2: Export for Outfit AI -->
+  <dialog id="export-dialog" class="modal-dialog modal-wide" closedby="any" aria-labelledby="export-title">
+    <div class="modal-header">
+      <div class="modal-heading-group">
+        <span class="modal-eyebrow">Integración con otras IAs</span>
+        <h1 id="export-title" class="modal-title">Exportar para generar outfits</h1>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="icon-close-btn" aria-label="Cerrar exportación">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </form>
+    </div>
+
+    <div class="export-body">
+      <div class="export-controls">
+        <label>
+          <span class="field-label">Qué prendas incluir</span>
+          <select id="export-scope" class="select-input">
+            <option value="all">Todo el armario</option>
+            <option value="filtered">Solo prendas filtradas</option>
+            <option value="selected">Solo prendas seleccionadas</option>
+          </select>
+        </label>
+
+        <label>
+          <span class="field-label">Objetivo del prompt</span>
+          <select id="export-preset" class="select-input">
+            <option value="weekly5">5 outfits de lunes a viernes</option>
+            <option value="office">3 looks smart-casual oficina</option>
+            <option value="travel">Maleta cápsula de 3 días</option>
+            <option value="focus">Combinar una prenda concreta</option>
+            <option value="catalog">Solo inventario de referencia</option>
+          </select>
+        </label>
+
+        <label id="export-focus-wrap" hidden>
+          <span class="field-label">Prenda protagonista</span>
+          <select id="export-focus-id" class="select-input"></select>
+        </label>
+
+        <div class="export-format-tabs" role="tablist" aria-label="Formato de exportación">
+          <button type="button" role="tab" id="tab-md" aria-selected="true" class="tab-btn is-active" data-format="md">Prompt Markdown</button>
+          <button type="button" role="tab" id="tab-json" aria-selected="false" class="tab-btn" data-format="json">JSON estructurado</button>
+        </div>
+      </div>
+
+      <div class="export-preview-wrap">
+        <div class="export-preview-bar">
+          <span id="export-meta-info" class="mono-meta">4 prendas</span>
+          <div class="export-actions">
+            <span class="copy">
+              <button type="button" class="copy-button btn btn-primary btn-sm" command="--copy" commandfor="export-code" aria-label="Copiar texto exportado al portapapeles">
+                <svg class="icon-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                <svg class="icon-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>Copiar para IA</span>
+              </button>
+              <span class="tip" role="status"></span>
+            </span>
+            <button type="button" id="btn-download-export" class="btn btn-secondary btn-sm">Descargar archivo</button>
+          </div>
+        </div>
+        <pre role="region" aria-label="Vista previa de exportación" tabindex="0" class="export-pre"><code id="export-code"></code></pre>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 3: Gemini API Settings -->
+  <dialog id="settings-dialog" class="modal-dialog modal-narrow" closedby="any" aria-labelledby="settings-title">
+    <div class="modal-header">
+      <div class="modal-heading-group">
+        <span class="modal-eyebrow">Configuración local</span>
+        <h1 id="settings-title" class="modal-title">Motor Gemini IA</h1>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="icon-close-btn" aria-label="Cerrar configuración">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </form>
+    </div>
+
+    <div class="settings-body">
+      <div class="server-status-box" id="settings-server-status"></div>
+
+      <form id="settings-form" class="settings-form">
+        <label>
+          <span class="field-label">Clave de Gemini API (guardada solo en tu navegador)</span>
+          <input type="password" id="settings-api-key" class="text-input mono-input" placeholder="AQ.… o AIza…" autocomplete="off">
+          <span class="field-help">Opcional si ya definiste <code>GEMINI_API_KEY</code> en el entorno del servidor. Se envía únicamente a tu servidor local en cada petición de planchado.</span>
+        </label>
+
+        <label>
+          <span class="field-label">Modelo de imagen para planchado</span>
+          <select id="settings-image-model" class="select-input"></select>
+        </label>
+
+        <div class="settings-actions">
+          <button type="submit" class="btn btn-primary btn-sm">Guardar ajustes</button>
+          <button type="button" id="btn-test-api-key" class="btn btn-secondary btn-sm">Probar clave</button>
+          <button type="button" id="btn-clear-api-key" class="btn btn-ghost btn-sm">Borrar clave guardada</button>
+        </div>
+      </form>
+
+      <div class="settings-divider"></div>
+
+      <div class="demo-restore-row">
+        <div>
+          <strong>Prendas de ejemplo</strong>
+          <p class="field-help">Recupera las 4 prendas iniciales de estudio si eliminaste alguna.</p>
+        </div>
+        <button type="button" id="btn-settings-restore-demo" class="btn btn-secondary btn-sm">Restaurar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 4: Delete Confirmation -->
+  <dialog id="confirm-delete-dialog" class="modal-dialog modal-compact" aria-labelledby="delete-title">
+    <h1 id="delete-title" class="modal-title">¿Eliminar esta prenda?</h1>
+    <p class="delete-copy">Se borrará <strong id="delete-garment-name">esta prenda</strong> y sus imágenes locales guardadas en disco.</p>
+    <form method="dialog" class="confirm-actions">
+      <button type="submit" value="cancel" class="btn btn-secondary btn-sm" autofocus>Cancelar</button>
+      <button type="submit" value="delete" class="btn btn-danger btn-sm">Sí, eliminar</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
