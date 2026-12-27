@@ -19,7 +19,7 @@ const state = {
     hasServerKey: false,
     allowBrowserApiKey: true,
     allowAiImageProcessing: true,
-    recommendModel: 'gemini-3.8-flash',
+    recommendModel: 'gemini-3.5-flash-lite',
     defaultImageModel: 'gemini-nano-banana-2.1',
     defaultTextModel: 'gemini-helium',
     availableImageModels: [],
@@ -200,7 +200,7 @@ function updateApiStatusUI() {
   els['api-status-label'].textContent = ready ? 'Gemini IA listo' : 'API Gemini';
 
   if (els['recommender-model-hint']) {
-    const modelName = state.config.recommendModel || 'gemini-3.8-flash';
+    const modelName = state.config.recommendModel || 'gemini-3.5-flash-lite';
     els['recommender-model-hint'].textContent = `Modelo texto: ${modelName}`;
   }
 
